@@ -5,6 +5,7 @@ import net.minestom.server.Auth
 import net.minestom.server.MinecraftServer
 import net.minestom.server.dialog.Dialog
 import net.minestom.server.dialog.DialogAction
+import net.minestom.server.dialog.DialogAfterAction
 import net.minestom.server.event.player.AsyncPlayerPreLoginEvent
 import net.minestom.server.network.ConnectionState
 import net.minestom.server.network.ConnectionState.*
@@ -79,10 +80,16 @@ class ConfigurationTest {
     }
 
     @Test
+    fun websiteConfirmationReturnsToCurrentDialog() = withClient {
+        val dialog = assertIs<Dialog.Confirmation>(assertIs<ShowDialogPacket>(receive(CONFIGURATION)).dialog)
+        assertEquals(DialogAfterAction.NONE, dialog.metadata.afterAction)
+    }
+
+    @Test
     fun cancelDoesNotRedeem() = withClient {
         val dialog = assertIs<Dialog.Confirmation>(assertIs<ShowDialogPacket>(receive(CONFIGURATION)).dialog)
         val cancel = assertIs<DialogAction.Custom>(dialog.noButton.action)
-        send(CONFIGURATION, ClientCustomClickActionPacket(cancel.key, CompoundBinaryTag.empty()))
+        send(CONFIGURATION, ClientCustomClickActionPacket(cancel.key, assertNotNull(cancel.payload)))
         assertDisconnect("Verknüpfung abgebrochen")
         assertTrue(attempts.isEmpty())
     }

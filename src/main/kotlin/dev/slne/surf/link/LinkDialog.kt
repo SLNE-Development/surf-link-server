@@ -1,6 +1,7 @@
 package dev.slne.surf.link
 
 import net.kyori.adventure.key.Key
+import net.kyori.adventure.nbt.CompoundBinaryTag
 import net.kyori.adventure.text.Component.text
 import net.kyori.adventure.text.event.ClickEvent
 import net.kyori.adventure.text.format.NamedTextColor.*
@@ -29,9 +30,10 @@ internal fun linkDialog(name: String, website: String, submit: Key, error: Strin
         if (error.isNotEmpty()) add(DialogBody.PlainMessage(text(error, RED), 300))
     }
     val input = DialogInput.Text("code", 240, text("Verknüpfungscode"), true, "", 32, null)
+    // The URL confirmation returns to this screen without sending a server action.
     val metadata = DialogMetadata(
         text("Account verknüpfen", GOLD), null, true, false,
-        DialogAfterAction.WAIT_FOR_RESPONSE, body, listOf(input)
+        DialogAfterAction.NONE, body, listOf(input)
     )
     return Dialog.Confirmation(
         metadata,
@@ -41,6 +43,11 @@ internal fun linkDialog(name: String, website: String, submit: Key, error: Strin
             130,
             DialogAction.DynamicCustom(submit, null)
         ),
-        DialogActionButton(text("Abbrechen", RED), null, 130, DialogAction.Custom(cancelKey, null))
+        DialogActionButton(
+            text("Abbrechen", RED),
+            null,
+            130,
+            DialogAction.Custom(cancelKey, CompoundBinaryTag.empty())
+        )
     )
 }
