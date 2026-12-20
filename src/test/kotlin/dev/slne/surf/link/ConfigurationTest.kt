@@ -18,6 +18,7 @@ import net.minestom.server.network.packet.client.handshake.ClientHandshakePacket
 import net.minestom.server.network.packet.client.login.ClientLoginAcknowledgedPacket
 import net.minestom.server.network.packet.client.login.ClientLoginStartPacket
 import net.minestom.server.network.packet.client.common.ClientKeepAlivePacket
+import net.minestom.server.network.packet.client.common.ClientPongPacket
 import net.minestom.server.network.packet.client.configuration.ClientSelectKnownPacksPacket
 import net.minestom.server.network.packet.server.common.*
 import net.minestom.server.network.packet.server.configuration.SelectKnownPacksPacket
@@ -95,6 +96,17 @@ class ConfigurationTest {
     }
 
     @Test
+    fun missingPongDoesNotBlockDisconnect() = withClient {
+        val dialog = assertIs<Dialog.Confirmation>(assertIs<ShowDialogPacket>(receive(CONFIGURATION)).dialog)
+        val cancel = assertIs<DialogAction.Custom>(dialog.noButton.action)
+        send(CONFIGURATION, ClientCustomClickActionPacket(cancel.key, assertNotNull(cancel.payload)))
+        assertIs<ClearDialogPacket>(receive(CONFIGURATION))
+        val ping = assertIs<PingPacket>(receive(CONFIGURATION))
+        send(CONFIGURATION, ClientPongPacket(ping.id + 1))
+        assertIs<DisconnectPacket>(receive(CONFIGURATION))
+    }
+
+    @Test
     fun idleSessionExpires() = withClient {
         assertIs<ShowDialogPacket>(receive(CONFIGURATION))
         assertDisconnect("Zeit abgelaufen")
@@ -111,6 +123,9 @@ class ConfigurationTest {
     }
 
     private fun Socket.assertDisconnect(prefix: String) {
+        assertIs<ClearDialogPacket>(receive(CONFIGURATION))
+        val ping = assertIs<PingPacket>(receive(CONFIGURATION))
+        send(CONFIGURATION, ClientPongPacket(ping.id))
         val message = assertIs<DisconnectPacket>(receive(CONFIGURATION)).message
         assertTrue(assertIs<TextComponent>(message).content().startsWith(prefix))
     }

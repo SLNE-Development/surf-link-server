@@ -7,9 +7,14 @@ import net.kyori.adventure.text.Component.text
 import net.kyori.adventure.text.format.NamedTextColor.*
 import net.minestom.server.entity.Player
 import net.minestom.server.event.player.PlayerConfigCustomClickEvent
+import net.minestom.server.network.packet.server.common.ClearDialogPacket
+import net.minestom.server.network.packet.server.common.PingPacket
 import java.net.InetSocketAddress
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ThreadLocalRandom
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 /** Only the configuration thread redeems codes. Each dialog accepts a single reply. */
 internal class LinkSession(
@@ -18,6 +23,8 @@ internal class LinkSession(
     private val attempts: Attempts,
     private val redeem: (UUID, String) -> LinkResult
 ) {
+    private val closePing = ThreadLocalRandom.current().nextInt()
+    private val acknowledged = CompletableFuture<Unit>()
     private val owner = Thread.currentThread()
     @Volatile private var prompt = Prompt()
 
@@ -30,7 +37,30 @@ internal class LinkSession(
         val current = prompt
         when (event.key) {
             cancelKey -> current.reply.complete(null)
-            current.key -> current.reply.complete((event.payload as? CompoundBinaryTag)?.getString("code").orEmpty())
+            current.key -> {
+                val payload = event.payload as? CompoundBinaryTag
+                current.reply.complete(payload?.getString("code").orEmpty())
+            }
+        }
+    }
+
+    fun pong(id: Int) {
+        if (id == closePing) acknowledged.complete(Unit)
+    }
+
+    /**
+     * Vanilla processes the ping on the client thread after clearing the dialog.
+     * An immediate disconnect can discard the queued screen change.
+     */
+    fun closeDialog() {
+        player.sendPacket(ClearDialogPacket())
+        player.sendPacket(PingPacket(closePing))
+        try {
+            acknowledged.get(2, TimeUnit.SECONDS)
+        } catch (_: TimeoutException) {
+            return
+        } catch (_: InterruptedException) {
+            return
         }
     }
 

@@ -30,7 +30,7 @@ internal fun linkDialog(name: String, website: String, submit: Key, error: Strin
         if (error.isNotEmpty()) add(DialogBody.PlainMessage(text(error, RED), 300))
     }
     val input = DialogInput.Text("code", 240, text("Verknüpfungscode"), true, "", 32, null)
-    // The URL confirmation returns to this screen without sending a server action.
+
     val metadata = DialogMetadata(
         text("Account verknüpfen", GOLD), null, true, false,
         DialogAfterAction.NONE, body, listOf(input)

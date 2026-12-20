@@ -7,6 +7,7 @@ import net.minestom.server.event.player.AsyncPlayerConfigurationEvent
 import net.minestom.server.event.player.PlayerConfigCustomClickEvent
 import net.minestom.server.event.player.PlayerDisconnectEvent
 import net.minestom.server.event.server.ServerListPingEvent
+import net.minestom.server.network.packet.client.common.ClientPongPacket
 import net.minestom.server.ping.Status
 import org.slf4j.LoggerFactory
 import java.util.UUID
@@ -25,6 +26,9 @@ internal class LinkServer(
     private val timer = ScheduledThreadPoolExecutor(1).apply { removeOnCancelPolicy = true }
 
     fun register() {
+        MinecraftServer.getPacketListenerManager().setConfigurationListener(ClientPongPacket::class.java) { packet, player ->
+            sessions[player]?.pong(packet.id)
+        }
         val events = MinecraftServer.getGlobalEventHandler()
         val status = Status.builder()
             .description(text("Minecraft-Account verknüpfen\nHalte deinen Code von der Website bereit."))
@@ -54,8 +58,12 @@ internal class LinkServer(
         } catch (failure: Exception) {
             log.error("Link session failed ({})", failure.javaClass.simpleName)
         } finally {
-            sessions.remove(player, session)
-            if (player.isOnline) player.kick(message)
+            try {
+                if (player.isOnline && !timer.isShutdown) session.closeDialog()
+            } finally {
+                sessions.remove(player, session)
+                if (player.isOnline) player.kick(message)
+            }
         }
     }
 
