@@ -1,0 +1,4 @@
+**
+!build/
+!build/libs/
+!build/libs/surf-link-server.jar
